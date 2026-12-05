@@ -50,8 +50,10 @@ const mapPhotoToWork = photo => ({
     description: ''
 });
 
+// Ключ, під яким у localStorage зберігається масив робіт портфоліо
 const STORAGE_KEY = 'portfolioWorks';
 
+// Читає масив з localStorage; пошкоджений JSON не валить застосунок, а дає порожній список
 function loadFromLocalStorage() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -62,12 +64,15 @@ function loadFromLocalStorage() {
     }
 }
 
+// Параметри бази IndexedDB: назва, версія та об'єктне сховище (keyPath: поле id)
 const DB_NAME = 'PortfolioDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'works';
 
+// Посилання на відкриту базу даних (заповнюється під час запуску в init)
 let db = null;
 
+// Відкриває базу даних; при першому запуску створює сховище "works" з ключем id
 function openDB() {
     return new Promise((resolve, reject) => {
         if (!window.indexedDB) {
@@ -88,9 +93,11 @@ function openDB() {
     });
 }
 
+// Додає або оновлює одну роботу (put: якщо запис з таким id уже є, він перезаписується)
 function addItem(item) {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
+        // {...item}: IndexedDB не вміє клонувати реактивні об'єкти Vue, тому кладемо звичайну копію
         tx.objectStore(STORE_NAME).put({ ...item });
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
@@ -98,8 +105,10 @@ function addItem(item) {
     });
 }
 
+// Оновлення запису виконується тим самим put за ключем id
 const updateItem = addItem;
 
+// Додає або оновлює одразу кілька робіт в одній транзакції
 function addItems(items) {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -111,6 +120,7 @@ function addItems(items) {
     });
 }
 
+// Повертає масив усіх робіт зі сховища
 function getAllItems() {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readonly');
@@ -120,6 +130,7 @@ function getAllItems() {
     });
 }
 
+// Видаляє роботу зі сховища за id
 function deleteItem(id) {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
@@ -130,6 +141,8 @@ function deleteItem(id) {
     });
 }
 
+// Одноразова міграція: якщо сховище IndexedDB порожнє, а в localStorage є дані, переносимо їх
+// і ставимо прапорець migrated, щоб не повторювати перенесення при наступних запусках
 async function migrateFromLocalStorage() {
     if (localStorage.getItem('migrated') === 'true') return;
 
@@ -214,6 +227,7 @@ const vm = Vue.createApp({
         }
     },
     methods: {
+        // Видаляє роботу зі сховища й перечитує список; якщо база недоступна, прибирає її лише з екрана
         async removeWork(id) {
             try {
                 await deleteItem(id);
@@ -248,11 +262,12 @@ vm.works.forEach(work => {
 
 filterAndClassifyWorks(vm.works, 'Веб-дизайн');
 
-// Ініціалізація виклику завантаження та слухач події на кнопку «Оновити дані»
+// Перечитує список робіт зі сховища; Vue сам перемальовує галерею
 async function refreshWorks() {
     vm.works = await getAllItems();
 }
 
+// Показує користувачу зрозуміле повідомлення про проблему зі сховищем
 function showStorageError(error) {
     console.error('Помилка сховища даних:', error);
     if (errorMessageElement) {
@@ -260,6 +275,7 @@ function showStorageError(error) {
     }
 }
 
+// Запуск: відкриваємо базу, виконуємо міграцію, показуємо збережене або беремо дані з API
 async function init() {
     try {
         db = await openDB();
@@ -272,6 +288,7 @@ async function init() {
             await loadData();
         }
     } catch (error) {
+        // База недоступна: сайт працює без збереження, користувач бачить повідомлення
         await loadData();
         showStorageError(error);
     }
@@ -279,6 +296,7 @@ async function init() {
 
 init();
 
+// Слухач події на кнопку «Оновити дані»
 if (refreshButton) {
     refreshButton.addEventListener('click', loadData);
 }
@@ -391,6 +409,7 @@ form.addEventListener('submit', (event) => {
         description: descriptionInput
     };
 
+    // Нова робота одразу зберігається в IndexedDB, а список оновлюється зі сховища
     addItem(newProject)
         .then(refreshWorks)
         .catch(error => {
