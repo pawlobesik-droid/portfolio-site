@@ -44,23 +44,119 @@ const projectsCountElement = document.querySelector('#projects-count');
 const mapPhotoToWork = photo => ({
     id: photo.id,
     title: photo.title,
-    image: photo.thumbnailUrl,
+    imageUrl: photo.thumbnailUrl,
     year: null,
-    category: 'Фото з альбому'
+    category: 'Фото з альбому',
+    description: ''
 });
+
+const STORAGE_KEY = 'portfolioWorks';
+
+function loadFromLocalStorage() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch (error) {
+        console.error('Пошкоджені дані в localStorage:', error);
+        return [];
+    }
+}
+
+const DB_NAME = 'PortfolioDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'works';
+
+let db = null;
+
+function openDB() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+            reject(new Error('IndexedDB не підтримується цим браузером'));
+            return;
+        }
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = () => {
+            const database = request.result;
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+                database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+            }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+function addItem(item) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ ...item });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+const updateItem = addItem;
+
+function addItems(items) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        items.forEach(item => store.put({ ...item }));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+function getAllItems() {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const request = tx.objectStore(STORE_NAME).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+function deleteItem(id) {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+    });
+}
+
+async function migrateFromLocalStorage() {
+    if (localStorage.getItem('migrated') === 'true') return;
+
+    const storedWorks = await getAllItems();
+    const oldWorks = loadFromLocalStorage();
+
+    if (storedWorks.length === 0 && oldWorks.length > 0) {
+        await addItems(oldWorks);
+        console.log(`Міграція: перенесено ${oldWorks.length} робіт з localStorage в IndexedDB`);
+    }
+    localStorage.setItem('migrated', 'true');
+    localStorage.removeItem(STORAGE_KEY);
+}
 
 // Стару функцію renderGallery() (ручний рендер через createElement/innerHTML з практикуму 7) видалено:
 // її замінив компонент PortfolioItem разом із v-for у кореневому застосунку Vue.
 
 // Компонент картки роботи: отримує дані через props, не звертається до глобальних змінних
 const PortfolioItem = {
-    props: ['id', 'title', 'year', 'category', 'thumbnailUrl'],
+        props: ['id', 'title', 'year', 'category', 'thumbnailUrl', 'description'],
+    emits: ['delete'],
     data () {
         return { expanded: false, imageFailed: false };
     },
     computed: {
         imageSrc() {
-        return this.imageFailed ? 'assets/img/project1.jpg' : this.thumbnailUrl;        
+            return this.imageFailed ? 'assets/img/project1.jpg' : this.thumbnailUrl;        
     },
         isRecentWork() {
             return this.year !== null && (2026 - this.year) <= 2;
@@ -70,10 +166,11 @@ const PortfolioItem = {
                 ?`${this.year} рік • ${this.category}`
                 : `Фото №${this.id} • ${this.category}`;
         },
-        description() {
+        fullDescription() {
+            if (this.description) return this.description;
             return this.year
-            ? `Робота створена у ${this.year} році в категорії "${this.category}".`
-            : `Фото №${this.id} з тестового альбому JSONPlaceholder (категорія: "${this.category}")`;
+                ? `Робота створена у ${this.year} році в категорії "${this.category}".`
+                : `Фото №${this.id} з тестового альбому JSONPlaceholder (категорія: "${this.category}")`;
         }
     },
 
@@ -87,7 +184,10 @@ const PortfolioItem = {
         <img :src="imageSrc" :alt="title" @error="onImageError">
         <h3>{{ title }}</h3>
         <p>{{ details }}</p>
-        <p v-if="expanded" class="card-details">{{description}}</p>
+        <p v-if="expanded" class="card-details">{{ fullDescription }}</p>
+                
+        <button type="button" class="delete-button" @click.stop="$emit('delete', id)">Видалити</button>
+
     </article>
     `
 };
@@ -96,12 +196,12 @@ const vm = Vue.createApp({
     components: { PortfolioItem },
     data() {
         return {
-            works: [
-                { id: 1, title: 'Концепт веб-сайту галереї', year: 2026, category: 'Веб-дизайн', image: 'assets/img/project1.jpg' },
-                { id: 2, title: 'Фірмовий стиль кав\'ярні', year: 2024, category: 'Брендинг', image: 'assets/img/project2.jpg' },
-                { id: 3, title: 'UI/UX дизайн мобільного застосунку', year: 2022, category: 'UI/UX', image: 'assets/img/project3.jpg' },
-                { id: 4, title: 'Редизайн сервісу доставки', year: 2025, category: 'Веб-дизайн', image: 'assets/img/project4.jpg' },
-                { id: 5, title: 'Серія плакатів для фестивалю', year: 2021, category: 'Графічний дизайн', image: 'assets/img/project5.jpg' }
+                        works: [
+                { id: 101, title: 'Концепт веб-сайту галереї', year: 2026, category: 'Веб-дизайн', imageUrl: 'assets/img/project1.jpg', description: 'Концепція сайту онлайн-галереї з акцентом на роботи авторів.' },
+                { id: 102, title: 'Фірмовий стиль кав\'ярні', year: 2024, category: 'Брендинг', imageUrl: 'assets/img/project2.jpg', description: 'Логотип, палітра та пакування для невеликої кав\'ярні.' },
+                { id: 103, title: 'UI/UX дизайн мобільного застосунку', year: 2022, category: 'UI/UX', imageUrl: 'assets/img/project3.jpg', description: 'Прототип інтерфейсу мобільного застосунку та сценарії користувача.' },
+                { id: 104, title: 'Редизайн сервісу доставки', year: 2025, category: 'Веб-дизайн', imageUrl: 'assets/img/project4.jpg', description: 'Оновлений дизайн сайту сервісу доставки їжі.' },
+                { id: 105, title: 'Серія плакатів для фестивалю', year: 2021, category: 'Графічний дизайн', imageUrl: 'assets/img/project5.jpg', description: 'Серія афіш для музичного фестивалю просто неба.' }
             ],
             selectedCategory: 'all'
         };
@@ -113,6 +213,17 @@ const vm = Vue.createApp({
                 : this.works.filter(work => work.category === this.selectedCategory);
         }
     },
+    methods: {
+        async removeWork(id) {
+            try {
+                await deleteItem(id);
+                this.works = await getAllItems();
+            } catch (error) {
+                this.works = this.works.filter(work => work.id !== id);
+                showStorageError(error);
+            }
+        }
+    },
     watch: {
         'works.length': {
             handler(count) {
@@ -121,10 +232,12 @@ const vm = Vue.createApp({
             immediate: true
         }
     },
-    template: `
+        template: `
         <portfolio-item v-for="work in visibleWorks" :key="work.id"
             :id="work.id" :title="work.title" :year="work.year"
-            :category="work.category" :thumbnail-url="work.image" />`
+            :category="work.category" :thumbnail-url="work.imageUrl"
+            :description="work.description" @delete="removeWork" />` 
+
 }).mount('#gallery');
 
 console.log('---Перевірка актуальності робіт (стрілкова функція isRecent)---');
@@ -136,7 +249,35 @@ vm.works.forEach(work => {
 filterAndClassifyWorks(vm.works, 'Веб-дизайн');
 
 // Ініціалізація виклику завантаження та слухач події на кнопку «Оновити дані»
-loadData();
+async function refreshWorks() {
+    vm.works = await getAllItems();
+}
+
+function showStorageError(error) {
+    console.error('Помилка сховища даних:', error);
+    if (errorMessageElement) {
+        errorMessageElement.textContent = 'Сховище браузера недоступне: зміни не будуть збережені після перезавантаження сторінки.';
+    }
+}
+
+async function init() {
+    try {
+        db = await openDB();
+        await migrateFromLocalStorage();
+        const savedWorks = await getAllItems();
+        if (savedWorks.length > 0) {
+            await refreshWorks();
+        } else {
+            await addItems(vm.works);
+            await loadData();
+        }
+    } catch (error) {
+        await loadData();
+        showStorageError(error);
+    }
+}
+
+init();
 
 if (refreshButton) {
     refreshButton.addEventListener('click', loadData);
@@ -151,7 +292,6 @@ async function loadData() {
     if (refreshButton) refreshButton.disabled = true;
     if (loadingMessage) loadingMessage.hidden = false;
     if (errorMessageElement) errorMessageElement.textContent = '';
-    vm.works = []; 
 
     try {
 
@@ -170,13 +310,19 @@ async function loadData() {
         const data = await response.json();
         console.log('Отримані дані з API:', data);
 
-               // Порожній масив означає, що альбому з таким id не існує
+        // Порожній масив означає, що альбому з таким id не існує
         if (data.length === 0) {
             throw new Error('Помилка 404: альбом не знайдено');
         }
 
         // Дані з API кладемо в реактивний стан - Vue сам перемалює галерею
-        vm.works = data.map(mapPhotoToWork);
+        const knownIds = new Set(vm.works.map(work => work.id));
+        const newWorks = data.map(mapPhotoToWork).filter(work => !knownIds.has(work.id));
+        vm.works.push(...newWorks);
+        if (db) {
+            await addItems(newWorks);
+            await refreshWorks();
+        }
 
     } catch (error) {
 
@@ -216,6 +362,7 @@ form.addEventListener('submit', (event) => {
     const titleInput = document.querySelector('#title-input').value.trim();
     const yearInput = Number(document.querySelector('#year-input').value.trim());
     const categoryInput = document.querySelector('#category-select').value;
+    const descriptionInput = document.querySelector('#description-input').value.trim();
 
     //База доступних картинок за категоріями
     const categoryImages = {
@@ -236,14 +383,20 @@ form.addEventListener('submit', (event) => {
     const nextImage = availableImages[categoryWorkCount % availableImages.length];
 
     const newProject = {
-        id: vm.works.length + 1,
+        id: Date.now(),
         title: titleInput,
         year: yearInput,
         category: categoryInput,
-        image: nextImage // Картинка відповідає категорії
+        imageUrl: nextImage,
+        description: descriptionInput
     };
 
-    vm.works.push(newProject);
+    addItem(newProject)
+        .then(refreshWorks)
+        .catch(error => {
+            vm.works.push(newProject);
+            showStorageError(error);
+        });
     
     form.reset();
 

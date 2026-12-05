@@ -370,3 +370,10 @@ button:disabled {
 
 .card { cursor: pointer; }
 .card .card-details { border-top: 1px dashed var(--color-border); padding-top: 0.5rem;}
+
+.card .delete-button {
+    margin: 0 1.25rem 1.25rem;
+    padding: 0.4rem 1rem;
+    font-size: var(--fs-small);
+    background-color: var(--color-accent);
+}
