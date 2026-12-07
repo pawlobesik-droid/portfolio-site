@@ -258,7 +258,7 @@ const vm = Vue.createApp({
             :description="work.description" :style="{ animationDelay: appearDelay(index) }"
             @delete="removeWork" />` 
 
-}).mount('#gallery');=
+}).mount('#gallery');
 
 console.log('---Перевірка актуальності робіт (стрілкова функція isRecent)---');
 vm.works.forEach(work => {
