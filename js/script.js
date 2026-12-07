@@ -236,6 +236,10 @@ const vm = Vue.createApp({
                 this.works = this.works.filter(work => work.id !== id);
                 showStorageError(error);
             }
+    },
+        // Повертає затримку появи картки за її порядковим номером: перші 8 карток із кроком 0.05 с, для решти не більше 0.4 с
+        appearDelay(index) {
+            return `${Math.min(index, 30) * 0.05}s`;
         }
     },
     watch: {
@@ -246,13 +250,15 @@ const vm = Vue.createApp({
             immediate: true
         }
     },
+        // Номер картки передається в appearDelay, а результат потрапляє на article.card як inline animation-delay (fallthrough-атрибут)
         template: `
-        <portfolio-item v-for="work in visibleWorks" :key="work.id"
+         <portfolio-item v-for="(work, index) in visibleWorks" :key="work.id"
             :id="work.id" :title="work.title" :year="work.year"
             :category="work.category" :thumbnail-url="work.imageUrl"
-            :description="work.description" @delete="removeWork" />` 
+            :description="work.description" :style="{ animationDelay: appearDelay(index) }"
+            @delete="removeWork" />` 
 
-}).mount('#gallery');
+}).mount('#gallery');=
 
 console.log('---Перевірка актуальності робіт (стрілкова функція isRecent)---');
 vm.works.forEach(work => {

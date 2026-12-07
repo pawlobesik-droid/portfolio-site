@@ -377,3 +377,46 @@ button:disabled {
     font-size: var(--fs-small);
     background-color: var(--color-accent);
 }
+
+/* Практична 12. Анімація карток робіт (варіант 2) */
+
+/* Початковий і кінцевий стан появи картки: прозора й зсунута на 24px вниз, потім видима на своєму місці.
+   Змінюються лише opacity і transform, тому браузер не перераховує розмітку */
+@keyframes card-appear {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Поява картки під час створення елемента; значення both утримує початковий стан під час animation-delay
+   і кінцевий стан після завершення. Затримку для кожної картки задає inline-стиль з Vue */
+.card {
+    animation: card-appear 0.5s ease-out both;
+}
+
+/* Плавний перехід масштабу зображення; overflow: hidden у .card обрізає збільшене фото по краях картки */
+.card img {
+    transition: transform 0.4s ease;
+}
+
+/* Збільшення зображення при наведенні мишею та при фокусі всередині картки (керування з клавіатури) */
+.card:hover img,
+.card:focus-within img {
+    transform: scale(1.05);
+}
+
+/* Для користувачів, які вимкнули анімацію в системі: картка з'являється одразу, без руху й переходів */
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        animation: none;
+    }
+
+    .card img {
+        transition: none;
+    }
+}
