@@ -1,0 +1,10 @@
+[
+  { "id": 1, "title": "Лендінг для студії йоги", "year": 2025, "category": "Веб-дизайн", "imageUrl": "assets/img/project12.jpg", "description": "Односторінковий сайт студії йоги з розкладом занять і формою запису." },
+  { "id": 2, "title": "Айдентика барбершопу", "year": 2023, "category": "Брендинг", "imageUrl": "assets/img/project7.jpg", "description": "Логотип, палітра та фірмові носії для невеликого барбершопу." },
+  { "id": 3, "title": "Пакування крафтової кави", "year": 2024, "category": "Брендинг", "imageUrl": "assets/img/project13.jpg", "description": "Серія етикеток і пакувань для локального обсмажувача кави." },
+  { "id": 4, "title": "Інтерфейс банківського застосунку", "year": 2024, "category": "UI/UX", "imageUrl": "assets/img/project8.jpg", "description": "Екрани мобільного застосунку: рахунки, платежі та історія операцій." },
+  { "id": 5, "title": "Прототип застосунку для подорожей", "year": 2022, "category": "UI/UX", "imageUrl": "assets/img/project11.jpg", "description": "Інтерактивний прототип планувальника поїздок із сценаріями користувача." },
+  { "id": 6, "title": "Афіша джазового вечора", "year": 2022, "category": "Графічний дизайн", "imageUrl": "assets/img/project9.jpg", "description": "Друкована афіша для концерту в камерному залі." },
+  { "id": 7, "title": "Серія обкладинок для журналу", "year": 2021, "category": "Графічний дизайн", "imageUrl": "assets/img/project15.jpg", "description": "Три обкладинки для студентського журналу в єдиному стилі." },
+  { "id": 8, "title": "Репортаж із міського фестивалю", "year": 2025, "category": "Фотографія", "imageUrl": "assets/img/project14.jpg", "description": "Добірка фотографій із вуличного фестивалю." }
+]

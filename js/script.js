@@ -10,7 +10,8 @@ if (placeholderCard) {
   console.log('Статична картка-заглушка успішно видалена з DOM');
 }
 
-const API_URL = 'https://jsonplaceholder.typicode.com/photos?albumId=1';
+// Адреса власного сервера (той самий origin), замінює заглушку JSONPlaceholder
+const API_URL = '/api/works';
 
 const errorMessageElement = document.querySelector('#error-message');
 const refreshButton = document.querySelector('#refresh-button');
@@ -39,16 +40,6 @@ function filterAndClassifyWorks(worksArray, targetCategory) {
 const isRecent = (year) => (2026 - year) <= 2;
 
 const projectsCountElement = document.querySelector('#projects-count');
-
-// Перетворює об'єкт фото з API у формат, який очікує renderGallery
-const mapPhotoToWork = photo => ({
-    id: photo.id,
-    title: photo.title,
-    imageUrl: photo.thumbnailUrl,
-    year: null,
-    category: 'Фото з альбому',
-    description: ''
-});
 
 // Ключ, під яким у localStorage зберігається масив робіт портфоліо
 const STORAGE_KEY = 'portfolioWorks';
@@ -363,7 +354,7 @@ if (refreshButton) {
 } 
 
 /**
- * Запит до JSONPlaceholder (https://jsonplaceholder.typicode.com/photos?albumId=1) та обробка станів/помилок
+ * Запит до локального сервера (/api/works) та обробка станів/помилок
  */
 async function loadData() {
 
@@ -380,7 +371,7 @@ async function loadData() {
         // 3. Перевірка HTTP-статусу відповіді (ручна обробка помилок на кшталт 404)
         if (!response.ok) {
             if (response.status === 404) {
-                throw new Error('Помилка 404: альбом не знайдено');
+                throw new Error('Помилка 404: ресурс не знайдено');
             }
             throw new Error(`Сервер відповів кодом ${response.status}`);
         }
@@ -389,14 +380,14 @@ async function loadData() {
         const data = await response.json();
         console.log('Отримані дані з API:', data);
 
-        // Порожній масив означає, що альбому з таким id не існує
+        // Порожній масив означає, що сервер не повернув жодної роботи
         if (data.length === 0) {
-            throw new Error('Помилка 404: альбом не знайдено');
+            throw new Error('Помилка 404: ресурс не знайдено');
         }
 
         // Дані з API кладемо в реактивний стан - Vue сам перемалює галерею
         const knownIds = new Set(vm.works.map(work => work.id));
-        const newWorks = data.map(mapPhotoToWork).filter(work => !knownIds.has(work.id));
+        const newWorks = data.filter(work => !knownIds.has(work.id));
         vm.works.push(...newWorks);
         if (db) {
             await addItems(newWorks);
@@ -408,8 +399,8 @@ async function loadData() {
         // 5. Обробка винятків (Network errors або згенеровані HTTP-помилки)
         let userMessage = 'Не вдалося завантажити дані. Будь ласка, спробуйте ще раз.';
 
-        if (error.message === 'Помилка 404: альбом не знайдено') {
-            userMessage = 'Альбом не знайдено. Перевірте URL або спробуйте інший альбом.';
+        if (error.message === 'Помилка 404: ресурс не знайдено') {
+            userMessage = 'Ресурс не знайдено. Перевірте адресу запиту або спробуйте пізніше.';
         } else if (!navigator.onLine) {
             userMessage = 'Відсутнє підключення до інтернету. Список недоступний офлайн'
         }
