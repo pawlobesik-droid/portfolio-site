@@ -198,15 +198,51 @@ const PortfolioItem = {
         <h3>{{ title }}</h3>
         <p>{{ details }}</p>
         <p v-if="expanded" class="card-details">{{ fullDescription }}</p>
-                
+        <a :href="'#/works/' + id" data-link class="card-link">Детальніше</a>
         <button type="button" class="delete-button" @click.stop="$emit('delete', id)">Видалити</button>
 
     </article>
     `
 };
 
+const WorkDetail = {
+    props: ['work'],
+    data() {
+        return { imageFailed: false };
+    },
+    computed: {
+        imageSrc() {
+            return this.imageFailed ? 'assets/img/project1.jpg' : this.work.imageUrl;
+        },
+        details() {
+            return this.work.year
+                ? `${this.work.year} рік • ${this.work.category}`
+                : `Фото №${this.work.id} • ${this.work.category}`;
+        }
+    },
+    template: `
+    <article class="work-detail">
+        <a href="#/" data-link class="back-link">← До галереї</a>
+        <img :src="imageSrc" :alt="work.title" @error="imageFailed = true">
+        <h2>{{ work.title }}</h2>
+        <p class="work-detail-meta">{{ details }}</p>
+        <p>{{ work.description || 'Опис відсутній.' }}</p>
+    </article>
+    `
+};
+
+const NotFound = {
+    template: `
+    <div class="not-found">
+        <h2>Сторінку не знайдено</h2>
+        <p>Такого маршруту або роботи не існує.</p>
+        <a href="#/" data-link>На головну</a>
+    </div>
+    `
+};
+
 const vm = Vue.createApp({
-    components: { PortfolioItem },
+    components: { PortfolioItem, WorkDetail, NotFound },
     data() {
         return {
                         works: [
@@ -216,7 +252,11 @@ const vm = Vue.createApp({
                 { id: 104, title: 'Редизайн сервісу доставки', year: 2025, category: 'Веб-дизайн', imageUrl: 'assets/img/project4.jpg', description: 'Оновлений дизайн сайту сервісу доставки їжі.' },
                 { id: 105, title: 'Серія плакатів для фестивалю', year: 2021, category: 'Графічний дизайн', imageUrl: 'assets/img/project5.jpg', description: 'Серія афіш для музичного фестивалю просто неба.' }
             ],
-            selectedCategory: 'all'
+            selectedCategory: 'all',
+            view: 'list',
+            routeParams: {},
+            ready: false
+
         };
     },
     computed: {
@@ -224,7 +264,11 @@ const vm = Vue.createApp({
             return this.selectedCategory === 'all'
                 ? this.works
                 : this.works.filter(work => work.category === this.selectedCategory);
-        }
+        },
+
+        detailWork() {
+            return this.works.find(work => String(work.id) === this.routeParams.id);
+}
     },
     methods: {
         // Видаляє роботу зі сховища й перечитує список; якщо база недоступна, прибирає її лише з екрана
@@ -252,11 +296,20 @@ const vm = Vue.createApp({
     },
         // Номер картки передається в appearDelay, а результат потрапляє на article.card як inline animation-delay (fallthrough-атрибут)
         template: `
-         <portfolio-item v-for="(work, index) in visibleWorks" :key="work.id"
+        <template v-if="view === 'detail'">
+            <work-detail v-if="detailWork" :work="detailWork" />
+            <p v-else-if="!ready" class="route-message">Завантаження…</p>
+            <not-found v-else />
+        </template>
+        <not-found v-else-if="view === 'notfound'" />
+        <template v-else>
+        <portfolio-item v-for="(work, index) in visibleWorks" :key="work.id"
             :id="work.id" :title="work.title" :year="work.year"
             :category="work.category" :thumbnail-url="work.imageUrl"
             :description="work.description" :style="{ animationDelay: appearDelay(index) }"
-            @delete="removeWork" />` 
+            @delete="removeWork" />
+        <p v-if="visibleWorks.length === 0" class="route-message">У цій категорії ще немає робіт.</p>
+    </template>` 
 
 }).mount('#gallery');
 
@@ -297,6 +350,8 @@ async function init() {
         // База недоступна: сайт працює без збереження, користувач бачить повідомлення
         await loadData();
         showStorageError(error);
+    } finally {
+        vm.ready = true;
     }
 }
 
@@ -305,7 +360,7 @@ init();
 // Слухач події на кнопку «Оновити дані»
 if (refreshButton) {
     refreshButton.addEventListener('click', loadData);
-}
+} 
 
 /**
  * Запит до JSONPlaceholder (https://jsonplaceholder.typicode.com/photos?albumId=1) та обробка станів/помилок
@@ -448,7 +503,100 @@ const categoryFilter = document.querySelector('#category-filter');
 
 if (categoryFilter) {
     categoryFilter.addEventListener('change', () => {
-        //Vue сам перемалює галерею, коли змінюється selectedCategory
-        vm.selectedCategory = categoryFilter.value;
+            navigate(categoryFilter.value === 'all' ? '/' : `/category/${encodeURIComponent(categoryFilter.value)}`);
     });
 }
+
+// Практична 13. Таблиця маршрутів: кожен запис зіставляє шаблон шляху з view-функцією, сегменти з двокрапкою (:id, :category) є параметрами
+const routes = [
+    { path: '/', view: renderHome },
+    { path: '/works/:id', view: renderWorkDetail },
+    { path: '/category/:category', view: renderCategory }
+];
+
+function matchRoute(path) {
+    const pathParts = path.split('/').filter(Boolean);
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+                return true;
+            }
+            return part === pathParts[i];
+        });
+        if (isMatch) return { view: route.view, params };
+    }
+    return null;
+}
+
+function setDetailMode(isDetail) {
+    document.querySelector('#app').classList.toggle('route-detail', isDetail);
+}
+
+function syncCategoryFilter() {
+    if (categoryFilter) categoryFilter.value = vm.selectedCategory;
+}
+
+function renderHome() {
+    vm.view = 'list';
+    vm.selectedCategory = 'all';
+    syncCategoryFilter();
+    setDetailMode(false);
+}
+
+function renderCategory(params) {
+    vm.view = 'list';
+    vm.selectedCategory = params.category;
+    syncCategoryFilter();
+    setDetailMode(false);
+}
+
+function renderWorkDetail(params) {
+    vm.view = 'detail';
+    vm.routeParams = params;
+    setDetailMode(true);
+    window.scrollTo(0, 0);
+}
+
+function renderNotFound() {
+    vm.view = 'notfound';
+    setDetailMode(true);
+    window.scrollTo(0, 0);
+}
+
+function navigate(path) {
+    location.hash = path;
+}
+
+document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-link]');
+    if (!link) return;
+    event.preventDefault();
+    navigate(link.getAttribute('href').slice(1));
+});
+
+function render() {
+    const hash = location.hash;
+    const path = hash.startsWith('#/') ? hash.slice(1) : '/';
+    let match = null;
+    try {
+        match = matchRoute(path);
+    } catch (error) {
+        match = null;
+    }
+    if (match) {
+        match.view(match.params);
+    } else {
+        renderNotFound();
+    }
+    if (hash && !hash.startsWith('#/')) {
+        const anchor = document.getElementById(hash.slice(1));
+        if (anchor) anchor.scrollIntoView();
+    }
+}
+
+window.addEventListener('hashchange', render);
+render();
