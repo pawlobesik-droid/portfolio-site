@@ -151,6 +151,16 @@ async function migrateFromLocalStorage() {
 // Стару функцію renderGallery() (ручний рендер через createElement/innerHTML з практикуму 7) видалено:
 // її замінив компонент PortfolioItem разом із v-for у кореневому застосунку Vue.
 
+// Пропускає лише локальні зображення з assets/img (jpg, jpeg, png, webp, gif);
+// javascript:, data: і зовнішні адреси замінюються резервним зображенням
+function safeImageUrl(url) {
+    const fallback = 'assets/img/project1.jpg';
+    if (typeof url === 'string' && /^assets\/img\/[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(url)) {
+        return url;
+    }
+    return fallback;
+}
+
 // Компонент картки роботи: отримує дані через props, не звертається до глобальних змінних
 const PortfolioItem = {
         props: ['id', 'title', 'year', 'category', 'thumbnailUrl', 'description'],
@@ -160,7 +170,7 @@ const PortfolioItem = {
     },
     computed: {
         imageSrc() {
-            return this.imageFailed ? 'assets/img/project1.jpg' : this.thumbnailUrl;        
+            return this.imageFailed ? 'assets/img/project1.jpg' : safeImageUrl(this.thumbnailUrl);        
     },
         isRecentWork() {
             return this.year !== null && (2026 - this.year) <= 2;
@@ -203,7 +213,7 @@ const WorkDetail = {
     },
     computed: {
         imageSrc() {
-            return this.imageFailed ? 'assets/img/project1.jpg' : this.work.imageUrl;
+           return this.imageFailed ? 'assets/img/project1.jpg' : safeImageUrl(this.work.imageUrl);
         },
         details() {
             return this.work.year

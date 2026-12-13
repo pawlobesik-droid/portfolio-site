@@ -4,9 +4,20 @@ const path = require('path');
 const works = require('./works.json');
 
 const app = express();
-const PORT = 3000;
+// Порт береться зі змінної середовища (потрібно для хостингу), локально - 3000
+const PORT = process.env.PORT || 3000;
 // Корінь клієнтського проєкту (тека на рівень вище за server)
 const clientDir = path.join(__dirname, '..');
+// Не розкриваємо, що сервер працює на Express
+app.disable('x-powered-by');
+
+// Захисні заголовки для всіх відповідей: без вгадування типу вмісту, без фреймів, без передачі Referer
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+});
 
 // GET /api/works - повертає весь список робіт у форматі JSON
 app.get('/api/works', (req, res) => {
